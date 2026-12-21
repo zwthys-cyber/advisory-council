@@ -2,3 +2,8 @@ __pycache__/
 *.pyc
 .env
 *.key
+.env.*
+*.pem
+.venv/
+*.log
+.DS_Store

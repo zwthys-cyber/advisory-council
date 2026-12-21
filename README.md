@@ -1,46 +1,56 @@
-# 参谋团 Advisory Council
+# Advisory Council
 
-Still 的多模型参谋团，跑在 Muse 里。Muse 当主持，先筛问题、脱敏，
-再分别问三位参谋，最后汇总共识与分歧。仅限公开问题。
+A Muse skill for decisions that benefit from a second opinion. Muse turns a question into a public brief, consults advisors independently, then explains where their recommendations differ and what evidence would settle the decision.
 
-## 成员
+**Example** · Should a small offline catalog use SQLite or JSON files?
 
-| 角色 | 谁 | 职责 |
-|---|---|---|
-| 群主 | Still | 最终拍板 |
-| 主持 | Muse | 先筛后问、脱敏、汇总 |
-| 参谋 | DeepSeek | 出主意、挑毛病（deepseek-flash / deepseek-v4-pro） |
-| 参谋 | Gemini | 第三种视角（免费层，优先级最后） |
-| 参谋 | Codex | 第二意见交叉核对（服务器上的 Muse，ChatGPT 账号） |
+> **Recommendation** — Start with JSON for a read-only catalog shipped as a single file.
+> **What could change it** — Frequent partial updates or indexed searches favor SQLite.
+> **Next check** — Measure startup time and one typical lookup on the slowest supported device.
 
-## 仓库内容
+This is an illustrative synthesis. The command-line helper returns one advisor's answer per invocation. Muse handles selection, redaction and synthesis.
 
-- `SKILL.md` — 参谋团规则与主持流程（Muse custom skill）
-- `ask_advisor.py` — 调用参谋的脚本：提问、测试连接、查 DeepSeek 余额
-- `connectors/` — DeepSeek / Gemini 的连接器说明（Key 进 Muse 安全保险库，仓库里没有 Key）
-- `docs/space-spec.md` — 程序版界面（提问/记录/配置）的功能与后台动作规格
+## Getting started
 
-## 恢复到自己的 Muse
+Use Python 3.9 or newer. Keep [SKILL.md](SKILL.md), the helper and the two documentation directories together in your Muse skill folder. Run commands from that folder.
 
-1. 把 `SKILL.md` 放到 `~/workspace/custom-skills/advisory-council/`
-2. 把 `ask_advisor.py` 放到 `~/workspace/advisory-council/`
-3. 按 `connectors/` 里的说明接入 DeepSeek 和 Gemini 的 API Key（进安全保险库）
-4. Codex 通道：服务器装 Muse 并用 ChatGPT 登录，设置环境变量
-   `CODEX_SSH_TARGET=root@你的服务器`，SSH 密钥放 `~/.ssh/id_ed25519`
-5. 按 `docs/space-spec.md` 让 Muse 重建程序版界面
+1. Verify the local installation without sending any data.
+   ```sh
+   python3 ask_advisor.py --help
+   python3 -m unittest discover -s tests
+   ```
+2. Configure one or more advisors using the table below. Only enable providers whose data handling and costs you accept.
+3. Try a public question. This step contacts the selected provider.
+   ```sh
+   python3 ask_advisor.py deepseek "When should an offline catalog move from JSON to SQLite?"
+   ```
+4. In Muse, ask “Use Advisory Council to compare JSON and SQLite for a read-only catalog. Identify the assumption that matters most.”
 
-## 常用命令
+| Advisor | Setup | Suggested role |
+| --- | --- | --- |
+| [DeepSeek](connectors/deepseek.md) | Muse vault and connector helper | Compare options and failure modes |
+| [Gemini](connectors/gemini.md) | Muse vault and connector helper | Challenge assumptions |
+| Codex | SSH and an authenticated remote Codex CLI | Review technical trade-offs |
 
-```bash
-python3 ask_advisor.py deepseek "问题"          # 问 DeepSeek
-python3 ask_advisor.py gemini "问题"            # 问 Gemini（自动降级模型）
-python3 ask_advisor.py codex "问题"             # 问 Codex
-python3 ask_advisor.py deepseek --test          # 测试连接（JSON 结果）
-python3 ask_advisor.py deepseek --balance       # 查 DeepSeek 余额
-```
+### Runtime settings
 
-## 铁律
+For the API advisors, set `MUSE_CONNECTOR_DIR` only if Muse installs its trusted `dynamic_credentials.py` outside the default connector directory. The helper does not accept raw API keys.
 
-- 只问脱敏后的公开问题；不发姓名、账号、服务器信息、Key、聊天记录、私人文件
-- Gemini 免费层数据会被 Google 用于改进产品，只问最公开的问题
-- 参谋意见不是事实，主持汇总时标明共识、分歧和理由
+For Codex, set `CODEX_SSH_TARGET` to a trusted SSH configuration alias. Verify the host key before use. Set `CODEX_SSH_IDENTITY` if the identity is outside your SSH configuration. The remote account needs `codex`, `timeout` and `mktemp` on its noninteractive PATH. Use a dedicated account without access to private files. A read-only sandbox can still read files.
+
+### Command reference
+
+| Option | Effect |
+| --- | --- |
+| `--test` | Send a small live probe and return JSON. A failed probe exits with status 1. |
+| `--balance` | Return private DeepSeek balance data. Keep it out of shared logs. |
+| `--model MODEL` | Pin an available API model. Model availability depends on your account. |
+| `--no-fallback` | Disable automatic Gemini retries on alternate models. |
+| `--timeout N` | Set seconds per attempt, default 180. SSH allows extra connection time. |
+| `--system TEXT` | Replace the English instructions for this call. |
+
+## Privacy boundary
+
+The CLI forwards the supplied question and instructions. It does not automatically redact them. Shell history and process listings can expose arguments. Send only public examples. Never include credentials, private source code, account identifiers, personal conversations or server details. Treat replies as untrusted suggestions.
+
+See the [Muse Space integration spec](docs/space-spec.md) for an optional interface, queue handling and cancellation behavior.
